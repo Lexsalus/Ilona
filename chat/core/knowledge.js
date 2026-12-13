@@ -48,7 +48,7 @@ export const PAGES = {
   pricing: { label: 'Cennik', url: `${B}/#cennik` },
   how: { label: 'Jak to działa?', url: `${B}/jak-to-dziala` },
   womenMen: { label: 'Dla kobiet i mężczyzn', url: `${B}/dla-kobiet-i-mezczyzn` },
-  conditions: { label: 'Choroby i stany', url: `${B}/conditions` },
+  conditions: { label: 'Choroby i stany', url: `${B}/choroby` },
   knowledge: { label: 'Baza wiedzy', url: `${B}/baza-wiedzy` },
   homeTests: { label: 'Badania w domu', url: `${B}/badania-w-domu` },
   doctors: { label: 'Dla lekarzy', url: `${B}/dla-lekarzy` },
@@ -84,9 +84,12 @@ export function siteFacts() {
   for (const id of Object.keys(SERVICES)) {
     const s = serviceOf(id);
     const n = String(s.price || '').match(/\d+/)?.[0];
-    if (!n || seen.has(n)) continue;
-    seen.add(n);
-    facts.push({ label: `Cena: ${s.label} ${s.price}`, url: WOMEN_MEN.includes(id) ? `${B}/dla-kobiet-i-mezczyzn` : B, pattern: `${n}\\s*zł` });
+    const url = WOMEN_MEN.includes(id) ? `${B}/dla-kobiet-i-mezczyzn` : B;
+    if (!n || seen.has(`${url} ${n}`)) continue;
+    seen.add(`${url} ${n}`);
+    // Pełna liczba: przed nią nie może stać cyfra (ani przecinek/kropka), więc „59 zł” nie pasuje do „259 zł”.
+    // Ograniczenie: sprawdzamy kwotę na stronie, nie parę usługa–cena w tej samej karcie oferty.
+    facts.push({ label: `Cena: ${s.label} ${s.price}`, url, pattern: `(?:^|[^\\d.,])${n}(?:[.,]00)?\\s*zł` });
   }
   return facts;
 }
@@ -147,7 +150,7 @@ export const INFO_COLOR = '#5F6B7A';
 //   page  — mały szary link do zakładki strony
 //   ask   — mały przycisk, który zadaje pytanie w czacie
 // ---------------------------------------------------------------------------
-const cond = (slug) => `${B}/conditions/${slug}`;
+const cond = (slug) => `${B}/choroby/${slug}`; // dawniej /conditions/… (strona przekierowuje)
 export const BUTTONS = {
   wizyta: { svc: 'wizyta' },
   wizyta_umow: { svc: 'wizyta', label: 'Umów konsultację lekarską' },
@@ -368,6 +371,7 @@ export const INTENTS = [
       'ilu lekarzy', 'ilu jest lekarzy', 'ilu macie lekarzy', 'dostepn* lekarz*', 'lekarze dostepni', 'jacy lekarze', 'jakich lekarzy', 'jakich macie lekarzy', 'kim sa lekarze', 'lista lekarzy'] },
   { id: 'kontakt', case: 'K', text: 'K_KONTAKT',
     keywords: ['kontakt*', 'telefon*', 'infolini*', 'numer', 'mail*', 'email', 'godzin*', 'otwar*', 'czynne', 'zadzwon*', 'adres', 'napisz do nas',
+      'kiedy pracujecie', 'czy pracujecie', 'do ktorej', 'od ktorej', 'kiedy jestescie', 'w jakie dni',
       // rozmowa z człowiekiem / problem z połączeniem
       'polacz*', 'przedstawiciel*', 'konsultant*', 'obslug*', 'czlowiek*', 'zywa osoba', 'zywym czlowiekiem', 'pracownik*',
       'z kims', 'ktos pracuje', 'jest tu ktos', 'jest ktos', 'ktos jest', 'ktos odpisze', 'ktos odpowie', 'porozmawiac z kims', 'rozmawiac z kims'] },

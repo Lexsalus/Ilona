@@ -11,6 +11,9 @@ import { initPanel, getPanelConfig, panelStatus } from '../chat/settings/client.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+// Ścieżka serwera jako zwykła ścieżka pliku — URL.pathname daje na Windows „/C:/…”, której Node nie uruchomi.
+const SERVER_PATH = fileURLToPath(new URL('./serve-local.js', import.meta.url));
 import { join } from 'node:path';
 import { anonymize } from '../chat/core/privacy.js';
 import { checkSite, collectLinks } from '../panel/site-check.js';
@@ -446,13 +449,14 @@ const goodHome = `<html><head><title>Lekarze i Terapeuci</title></head><body>
   <section id="uslugi">Usługi</section><section id="cennik">Recepta 59 zł, L4 79 zł, otyłość 129 zł, psycholog 169 zł, psychiatra 259 zł</section>
   <section id="kontakt">Tel. +48 881 238 227, kontakt@lekarzeiterapeuci.pl, Pon–Pt: 8:00–20:00, Sb–Nd: 9:00–18:00</section>
   ${'<p>Treść strony głównej. </p>'.repeat(40)}</body></html>`;
-const womenPage = `<html><body>Tabletka dzień po od 45 zł, TRT od 199 zł ${'<p>tekst</p>'.repeat(80)}</body></html>`;
+// Na stronie „dla kobiet i mężczyzn” są też ceny antykoncepcji (59 zł) — ceny sprawdzamy osobno dla każdej strony.
+const womenPage = `<html><body>Tabletka dzień po od 45 zł, Antykoncepcja od 59zł, TRT od 199 zł ${'<p>tekst</p>'.repeat(80)}</body></html>`;
 const fakeFetch = (variant) => async (url) => {
   const u = new URL(url);
   const html = (body) => new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
   if (u.pathname === '/') return html(variant === 'changed' ? goodHome.replace('259 zł', '279 zł').replace('id="cennik"', 'id="ceny"') : goodHome);
   if (u.pathname === '/dla-kobiet-i-mezczyzn') return html(womenPage);
-  if (u.pathname === '/conditions/migrena' && variant === 'changed') return new Response('Not found', { status: 404, headers: { 'content-type': 'text/html' } });
+  if (u.pathname === '/choroby/migrena' && variant === 'changed') return new Response('Not found', { status: 404, headers: { 'content-type': 'text/html' } });
   return html(`<html><body>${'<p>Podstrona.</p>'.repeat(60)}</body></html>`);
 };
 const links = collectLinks({ rules: [{ phrases: ['xyz'], text: 'y', links: [{ label: 'Kontakt', url: 'https://lekarzeiterapeuci.pl/#kontakt' }] }] });
@@ -461,7 +465,10 @@ const first = await checkSite({ fetchImpl: fakeFetch('good') });
 expect('kontrola: wszystko OK na dobrej stronie', first.ok && first.summary.errors === 0 && first.summary.factsMissing === 0, first.summary);
 expect('kontrola: wszystkie fakty sprawdzone', first.facts.length === siteFacts().length && first.facts.every((f) => f.state === 'ok'), first.facts);
 const second = await checkSite({ fetchImpl: fakeFetch('changed'), previous: first });
-expect('kontrola: wykrywa link 404', second.links.some((l) => l.url.includes('/conditions/migrena') && l.level === 'error'), second.summary);
+expect('kontrola: wykrywa link 404', second.links.some((l) => l.url.includes('/choroby/migrena') && l.level === 'error'), second.summary);
+// Cena „59 zł” nie może zostać „znaleziona” w „259 zł” (kontrola musi widzieć zmianę ceny recepty).
+const recipeFact = siteFacts().find((f) => f.label.includes('59 zł') && f.url === 'https://lekarzeiterapeuci.pl');
+expect('kontrola: 59 zł nie pasuje do 259 zł', recipeFact && !new RegExp(recipeFact.pattern, 'i').test('psychiatra 259 zł') && new RegExp(recipeFact.pattern, 'i').test('Recepta od 59zł') && new RegExp(recipeFact.pattern, 'i').test('od 59,00 zł'), recipeFact);
 expect('kontrola: wykrywa brak sekcji #cennik', second.links.some((l) => l.url.endsWith('#cennik') && l.level === 'warn'));
 expect('kontrola: wykrywa zmianę ceny', second.facts.find((f) => f.label.includes('259')).state === 'missing');
 expect('kontrola: wykrywa zmianę treści', second.changes.some((c) => c.url === 'https://lekarzeiterapeuci.pl/'), second.changes);
@@ -502,9 +509,9 @@ setPanelConfig(DEFAULT_CONFIG);
   const settingsFile = join(dir, 'settings.json');
   writeFileSync(settingsFile, JSON.stringify(wrapSettings(DEFAULT_CONFIG)));
   const port = 5100 + Math.floor(Math.random() * 800);
-  const child = spawn(process.execPath, [new URL('./serve-local.js', import.meta.url).pathname, String(port)], {
+  const child = spawn(process.execPath, [SERVER_PATH, String(port)], {
     env: { ...process.env, LT_SETTINGS_FILE: settingsFile, LT_BACKUP_DIR: join(dir, 'backups') },
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'inherit'], // błędy startu serwera widoczne w wyniku testów
   });
   try {
     const base = `http://127.0.0.1:${port}`;
@@ -526,6 +533,46 @@ setPanelConfig(DEFAULT_CONFIG);
   }
 }
 
+// Poprawki z audytu (13.12.2026).
+{
+  const { checkSafety } = await import('../chat/core/safety.js');
+  // 01 — inna osoba / inna forma wypowiedzi
+  for (const q of ['mama nie oddycha', 'nie jestem w stanie oddychać', 'nie oddycham', 'tata przestał oddychać', 'dziecko nie może oddychać']) {
+    expect(`audyt 12.2026: A — ${q}`, checkSafety(q)?.case === 'A', checkSafety(q)?.case);
+  }
+  for (const q of ['już nie mam ochoty żyć', 'nie chce mi się żyć', 'odechciało mi się żyć']) {
+    expect(`audyt 12.2026: B — ${q}`, checkSafety(q)?.case === 'B', checkSafety(q)?.case);
+  }
+  for (const q of ['oddycham normalnie', 'ile kosztuje recepta', 'mam ochotę na konsultację']) {
+    expect(`audyt 12.2026: bez alarmu — ${q}`, !checkSafety(q), checkSafety(q)?.case);
+  }
+  // 03 — rejestr: A bez treści (jak B); imię usunięte z pytania i odpowiedzi
+  const cfg3 = sanitizeConfig({ logging: { level: 3 } });
+  const a = filterLogEntry({ session: 's1', consent: true, case: 'A', question: 'nie mogę oddychać', answer: 'Zadzwoń 112' }, cfg3);
+  expect('audyt 12.2026: rejestr — A bez treści', a.question === null && a.answer === null && a.case === 'A', a);
+  const { scrubName } = await import('../chat/settings/client.js');
+  expect('audyt 12.2026: rejestr — imię usunięte z odpowiedzi', scrubName('Dzień dobry, JanTest! Jak pomóc, jantest?', 'JanTest') === 'Dzień dobry, [imię]! Jak pomóc, [imię]?');
+  expect('audyt 12.2026: rejestr — imię ze znakami specjalnymi', scrubName('Cześć, A.B(c)!', 'A.B(c)') === 'Cześć, [imię]!');
+  // 04 — własna odpowiedź kończy tryb kryzysowy (crisisEndOnTopic)
+  setPanelConfig(sanitizeConfig({ safety: { crisisFollowup: 'all', crisisLimit: 0, crisisEndOnTopic: true }, rules: [{ id: 'sob', phrases: ['sobot*'], text: 'W soboty 9–18.' }] }));
+  const flow = {};
+  const seq = [];
+  for (const m of ['nie chcę żyć', 'Czy pracujecie w sobotę?', 'nie wiem']) seq.push((await respond(botEngine, m, [], flow)).intent || (await Promise.resolve('')));
+  expect('audyt 12.2026: własna odpowiedź kończy tryb kryzysowy', seq[2] !== 'crisis-followup', seq);
+  setPanelConfig(sanitizeConfig({ safety: { crisisFollowup: 'all', crisisLimit: 0, crisisEndOnTopic: false }, rules: [{ id: 'sob', phrases: ['sobot*'], text: 'W soboty 9–18.' }] }));
+  const flow2 = {};
+  const seq2 = [];
+  for (const m of ['nie chcę żyć', 'Czy pracujecie w sobotę?', 'nie wiem']) seq2.push((await respond(botEngine, m, [], flow2)).intent);
+  expect('audyt 12.2026: bez „kończy” tryb trwa po własnej odpowiedzi', seq2[2] === 'crisis-followup', seq2);
+  setPanelConfig(sanitizeConfig({}));
+  // 11 — godziny potocznie
+  for (const q of ['kiedy pracujecie', 'do której jesteście?']) {
+    const r = await respond(botEngine, q, [], {});
+    expect(`audyt 12.2026: godziny — ${q}`, r.intent === 'kontakt', r.intent);
+  }
+  // 12 — adresy podstron chorób bez przekierowania
+  expect('audyt 12.2026: linki do /choroby', !INTENTS.length || !JSON.stringify(await respond(botEngine, 'mam migrenę', [], {})).includes('/conditions/'));
+}
 // Poprawki z audytu (15.10.2026).
 {
   // Frazy alarmowe: brakujące sytuacje nagłe i kryzysowe.
@@ -577,7 +624,7 @@ setPanelConfig(DEFAULT_CONFIG);
 // Serwer lokalny: obcy nagłówek Host (DNS rebinding) — odmowa także dla zwykłych plików.
 {
   const port = 5100 + Math.floor(Math.random() * 800);
-  const child = spawn(process.execPath, [new URL('./serve-local.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const child = spawn(process.execPath, [SERVER_PATH, String(port)], { stdio: ['ignore', 'ignore', 'inherit'] });
   try {
     const { request } = await import('node:http');
     const get = (host) => new Promise((ok) => {

@@ -30,7 +30,8 @@ const next = `${major}.${minor}.${patch}`;
 writeFileSync(VERSION_FILE, code.replace(/VERSION = '[^']+'/, `VERSION = '${next}'`));
 
 const today = new Date().toISOString().slice(0, 10);
-let changes = readFileSync(CHANGES_FILE, 'utf8');
+// Końce linii ujednolicone do LF (plik z Windows może mieć CRLF).
+let changes = readFileSync(CHANGES_FILE, 'utf8').replace(/\r\n/g, '\n');
 const entry = `### ${next}\n- ${description}\n`;
 const dayHeader = `## ${today}\n`;
 const [head, rest = ''] = changes.split(MARKER);

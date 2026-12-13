@@ -46,6 +46,11 @@ async function respondInner(engine, rawMessage, history, session) {
   const custom = matchRule(message);
   if (custom) {
     session.unclear = 0;
+    // Odpowiedź z panelu to konkretna odpowiedź — tryb kryzysowy kończy się tak samo jak po temacie z silnika.
+    if (session.crisis) {
+      const cfg = { ...DEFAULT_SAFETY, ...(getPanelConfig().safety || {}) };
+      if (cfg.crisisFollowup === 'off' || cfg.crisisEndOnTopic) session.crisis = false;
+    }
     return { case: 'custom', ...custom };
   }
 

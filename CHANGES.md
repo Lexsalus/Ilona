@@ -11,6 +11,11 @@ Zgodność wersji z tym plikiem sprawdza `npm run check` (także automatycznie p
 
 <!-- NEW ENTRIES BELOW -->
 
+## 2026-12-13
+
+### 1.3.6
+- Poprawki z audytu 12.2026: alarmy A/B dla innej osoby i formy wypowiedzi; odpowiedź z poprzedniej rozmowy nie trafia do nowej (ani do rejestru); rejestr bez imienia i bez treści A; własna odpowiedź kończy tryb kryzysowy; kontrola cen bez mylenia 59/259 zł; linki /choroby; godziny „kiedy pracujecie”; nasłuchy usuwane z widżetem; fokus wraca na przycisk czatu; karta 112 bez płynnego przewijania; testy i kontrola wersji na Windows (CRLF, ścieżki); .gitattributes
+
 ## 2026-11-06
 
 ### 1.3.5

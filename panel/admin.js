@@ -214,8 +214,15 @@ function localApi() {
       return clean;
     },
     getLogs: async (days) => {
-      const minTs = Date.now() - days * 86400000;
-      return read(LOCAL_LOGS_KEY, []).filter((l) => l.ts >= minTs).sort((a, b) => b.ts - a.ts);
+      // Przy każdym odczycie usuwamy z pamięci wpisy starsze niż czas przechowywania z ustawień
+      // (nie tylko przy kolejnym zapisie) i nie pokazujemy starszych, niż pozwala ten czas.
+      const retention = sanitizeConfig(read(LOCAL_CONFIG_KEY, DEFAULT_CONFIG)).logging.retentionDays;
+      const keepTs = Date.now() - retention * 86400000;
+      const all = read(LOCAL_LOGS_KEY, []);
+      const kept = all.filter((l) => l.ts >= keepTs);
+      if (kept.length !== all.length) localStorage.setItem(LOCAL_LOGS_KEY, JSON.stringify(kept));
+      const minTs = Date.now() - Math.min(days, retention) * 86400000;
+      return kept.filter((l) => l.ts >= minTs).sort((a, b) => b.ts - a.ts);
     },
     deleteLogs: async () => localStorage.removeItem(LOCAL_LOGS_KEY),
     ...localSiteCheck,

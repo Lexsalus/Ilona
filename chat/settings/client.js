@@ -140,7 +140,16 @@ export function matchRule(message, rules = config.rules) {
  * Zawartość wpisu przycina filterLogEntry() zgodnie z poziomem i zgodą pacjenta;
  * serwer panelu przycina go ponownie według własnych ustawień.
  */
-export function logTurn({ session, consent, variant, version, question, reply }) {
+// Imię z ekranu powitalnego nie trafia do rejestru — także gdy czat wstawił je do odpowiedzi
+// (np. „Dzień dobry, Anna!”) albo pacjent wpisał je w pytaniu.
+export function scrubName(text, name) {
+  const who = String(name || '').trim();
+  if (!who || !text) return text;
+  return String(text).replace(new RegExp(who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[imię]');
+}
+
+export function logTurn({ session, consent, variant, version, question, reply, name = '' }) {
+  const scrub = (t) => scrubName(t, name);
   const raw = {
     session,
     consent: consent === true,
@@ -151,8 +160,8 @@ export function logTurn({ session, consent, variant, version, question, reply })
     button: reply?.button || '',
     source: reply?.source || 'engine',
     degraded: reply?.degraded || '',
-    question,
-    answer: [reply?.text, reply?.alarm?.text].filter(Boolean).join('\n\n'),
+    question: scrub(question),
+    answer: scrub([reply?.text, reply?.alarm?.text].filter(Boolean).join('\n\n')),
   };
   const entry = filterLogEntry(raw, config);
   if (!entry) return;

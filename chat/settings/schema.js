@@ -429,8 +429,9 @@ export function filterLogEntry(entry, config) {
     question: null,
     answer: null,
   };
-  // Treści wiadomości kryzysowych (przypadek B) nie zapisujemy wcale — RODO, specyfikacja sekcja 11 pkt 5.
-  const crisis = out.case === 'B';
+  // Treści wiadomości alarmowych (A — stan nagły, B — kryzys) nie zapisujemy wcale — dane o zdrowiu
+  // w sytuacji zagrożenia; RODO, specyfikacja sekcja 11 pkt 5. Zostaje sam przypadek i temat.
+  const crisis = out.case === 'B' || out.case === 'A';
   if (level >= 2 && consent && !crisis) out.question = anonymize(entry?.question) || null;
   if (level >= 3 && consent && !crisis) out.answer = anonymize(entry?.answer, 1200) || null;
   return out;

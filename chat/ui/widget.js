@@ -191,7 +191,7 @@ export function mountWidget(opts) {
 
   // --- Ekran 2: rozmowa ------------------------------------------------------
   const chatView = el('div', 'chat-view');
-  const header = el('header', 'header');
+  const header = el('div', 'header'); // div, nie <header> — strona ma już własny nagłówek (banner)
   const avatar = el('div', 'avatar');
   avatar.innerHTML = ICON_AVATAR;
   avatar.append(el('span', 'status-dot'));
@@ -389,22 +389,33 @@ export function mountWidget(opts) {
     input.focus({ preventScroll: true });
   }
 
+  // Numer bieżącej rozmowy: „×” (koniec rozmowy) i usunięcie widżetu go zwiększają. Odpowiedź, która
+  // dotarła po zakończeniu rozmowy, nie trafia ani do historii, ani do rejestru następnej osoby.
+  let epoch = 0;
+
   async function ask(text) {
     const message = text.trim();
     if (!message || busy || !state.name) return;
+    const mine = epoch;
     busy = true;
     send.disabled = true;
     try {
-      await askInner(message);
+      await askInner(message, mine);
     } finally {
-      // Nawet po nieoczekiwanym błędzie czat nie zostaje zablokowany.
-      busy = false;
-      send.disabled = false;
+      // Nawet po nieoczekiwanym błędzie czat nie zostaje zablokowany (po resecie robi to reset).
+      if (mine === epoch) {
+        busy = false;
+        send.disabled = false;
+      }
     }
-    input.focus({ preventScroll: true });
+    if (mine === epoch) input.focus({ preventScroll: true });
   }
 
-  async function askInner(message) {
+  async function askInner(message, mine = epoch) {
+    // Dane tej rozmowy zapamiętane PRZED czekaniem na odpowiedź.
+    const session = state.session;
+    const consent = state.consent;
+    const name = state.name;
     log.querySelectorAll('.chips').forEach((c) => c.remove());
 
     const userMsg = { role: 'user', text: message };
@@ -426,6 +437,8 @@ export function mountWidget(opts) {
     // Karta alarmowa — bez opóźnienia.
     if (!reply.emergency) await wait(Math.max(0, 600 - (Date.now() - started)));
     stopTyping();
+    // Rozmowa zakończona w trakcie oczekiwania — odpowiedź dla poprzedniej osoby przepada.
+    if (mine !== epoch) return;
 
     const botMsg = {
       role: 'bot',
@@ -442,22 +455,29 @@ export function mountWidget(opts) {
       const card = { role: 'bot', text: reply.alarm.text, links: reply.alarm.links, emergency: true, title: 'komunikat alarmowy', case: reply.case };
       state.messages.push(card);
       renderMessage(card);
-      log.scrollTop = log.scrollHeight;
+      // Karta 112 widoczna od razu — bez płynnego przewijania.
+      log.scrollTo({ top: log.scrollHeight, behavior: 'instant' });
     }
     state.messages = state.messages.slice(-40);
     saveState(storeKey, state);
 
     // Rejestr rozmów (zakres zależy od poziomu z panelu i zgody pacjenta; imię nigdy nie jest wysyłane).
-    logTurn({ session: state.session, consent: state.consent, variant: engine.name, version: engine.version, question: message, reply });
+    logTurn({ session, consent, name, variant: engine.name, version: engine.version, question: message, reply });
   }
 
   // Klasa .phone na oknie czatu — przy starcie i po obrocie / zmianie rozmiaru.
   const markPhone = () => wrap.classList.toggle('phone', !inline && isPhone());
   markPhone();
-  window.addEventListener('resize', markPhone);
+  // Nasłuchy na oknie przeglądarki — usuwane razem z widżetem (destroy), żeby nie narastały
+  // np. przy odświeżaniu podglądu w panelu.
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  window.addEventListener('resize', markPhone, { signal });
 
   function setOpen(open) {
     markPhone();
+    // Zamknięcie z klawiatury (Esc, „_”, „×”) — fokus wraca na przycisk czatu, a nie na początek strony.
+    const focusInside = !open && !inline && root.activeElement != null;
     state.open = open;
     wrap.classList.toggle('open', open);
     launcher.setAttribute('aria-expanded', String(open));
@@ -466,7 +486,8 @@ export function mountWidget(opts) {
     lockPageScroll(phone && open);
     if (phone && open) fitToVisibleViewport();
     // Na telefonie bez automatycznego kursora — klawiatura nie wyskakuje od razu po otwarciu.
-    if (open && !phone) setTimeout(() => (state.name ? input : nameInput).focus({ preventScroll: true }), 50);
+    if (open && !phone) setTimeout(() => !signal.aborted && (state.name ? input : nameInput).focus({ preventScroll: true }), 50);
+    if (focusInside) launcher.focus({ preventScroll: true });
   }
 
   // Telefon: okno czatu dopasowane do widocznej części ekranu (nad klawiaturą).
@@ -487,12 +508,16 @@ export function mountWidget(opts) {
       // Ostatnia wiadomość i pole wpisywania zostają widoczne nad klawiaturą.
       log.scrollTop = log.scrollHeight;
     };
-    window.visualViewport.addEventListener('resize', onViewport);
-    window.visualViewport.addEventListener('scroll', onViewport);
+    window.visualViewport.addEventListener('resize', onViewport, { signal });
+    window.visualViewport.addEventListener('scroll', onViewport, { signal });
   }
 
   // Czyści rozmowę i imię — przy następnym otwarciu czat zaczyna od ekranu powitalnego.
   function resetConversation() {
+    epoch += 1;
+    busy = false;
+    send.disabled = false;
+    log.querySelectorAll('.typing').forEach((t) => t.remove());
     state.name = '';
     state.consent = false;
     state.session = '';
@@ -554,6 +579,8 @@ export function mountWidget(opts) {
     // Czyści rozmowę i imię — wraca do ekranu powitalnego.
     reset: resetConversation,
     destroy: () => {
+      epoch += 1; // odpowiedzi w toku nie zmienią już niczego
+      listeners.abort();
       lockPageScroll(false);
       host.remove();
     },

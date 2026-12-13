@@ -167,9 +167,11 @@ Działa tylko z serwerem panelu (albo w trybie lokalnym, w jednej przeglądarce)
 
 Zawsze, na każdym poziomie:
 
-- **imię pacjenta nie jest wysyłane ani zapisywane**,
+- **imię pacjenta nie jest wysyłane ani zapisywane** — także gdy czat wstawił je do odpowiedzi („Dzień dobry, Anna!”) albo pacjent wpisał je w pytaniu: przed zapisem zastępuje je `[imię]`,
 - numery (PESEL, telefony, konta — każdy ciąg min. 7 cyfr) i adresy e-mail są **wycinane** przed zapisem — w przeglądarce i ponownie na serwerze,
-- **treści wiadomości kryzysowych (B) nie zapisujemy wcale**,
+- **treści wiadomości alarmowych — stan nagły (A) i kryzys (B) — nie zapisujemy wcale** (zostaje sam przypadek i temat),
+- po zakończeniu rozmowy („×”) odpowiedź, która jeszcze się „pisała”, nie trafia ani do nowej rozmowy, ani do rejestru następnej osoby,
+- **ograniczenie:** czat rozpoznaje sytuacje alarmowe po frazach; wypowiedź kryzysowa sformułowana inaczej niż na liście może zostać zapisana jak zwykłe pytanie (przy poziomie 2–3 i zgodzie). Dlatego rejestr treści warto włączać rozważnie, a listy fraz uzupełniać z lekarzem,
 - **nie zapisujemy adresów IP**,
 - wpisy starsze niż **czas przechowywania** (1–365 dni, domyślnie 90) są usuwane automatycznie codziennie.
 

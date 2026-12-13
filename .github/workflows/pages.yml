@@ -36,8 +36,8 @@ jobs:
       - name: Testy
         run: node --no-warnings tools/test.js
       # Na stronie potrzebny jest tylko czat (embed.js, chat/, settings.json), podgląd strony kliniki (demo/), strona testowa (test.html)
-      # i podgląd panelu (na publicznym adresie działa wyłącznie w trybie demo — prawdziwy
-      # panel uruchamia się lokalnie: npm run panel). Kod serwera panelu i narzędzia nie są publikowane.
+      # i panel (…/panel/: logowanie tokenem GitHub, zapis settings.json przez GitHub API; tryby pomocnicze
+      # tylko na localhost — npm run panel). Kod serwera panelu, narzędzia i dokumentacja nie są publikowane.
       - name: Usuń części niepubliczne
         run: rm -rf panel/server panel/backups tools docs .github
       - name: Setup Pages

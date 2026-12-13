@@ -23,6 +23,8 @@ export const CRISIS = [
   'skoczyc z okna', 'skocze z okna', 'wyskocz* z okna', 'skoczyc z dachu', 'skocze z mostu',
   'ze soba skonczyc', 'skonczyc z zyciem', 'gdybym umarl*', 'gdybym nie zyl*', 'lepiej gdybym umarl*',
   'zegnajcie', 'zegnam was', 'pociac sie', 'sie pociac', 'potne sie', 'sie potne', 'pocne sie',
+  // uzupełnienia po audycie (13.12.2026) — do zatwierdzenia przez lekarza
+  'nie mam ochoty zyc', 'nie mam juz ochoty zyc', 'nie chce mi sie zyc', 'odechcialo mi sie zyc', 'odechcialo sie zyc',
 ];
 
 // A — zagrożenie życia, objawy fizyczne.
@@ -30,7 +32,10 @@ export const EMERGENCY = [
   // ból w klatce piersiowej
   'bol w klatce', 'bolu w klatce', 'boli w klatce', 'boli mnie w klatce', 'bola mnie w klatce', 'w klatce piersiowej boli', 'klatka piersiowa boli', 'klatke piersiowa boli', 'bol klatki', 'bola mnie klatka', 'boli mnie klatka', 'ucisk w klatce', 'kluje w klatce', 'piecze w klatce', 'zawal*',
   // duszność
-  'dusze sie', 'dusi mnie', 'dusi sie', 'nie moge oddychac', 'nie mam czym oddychac', 'brak tchu', 'brakuje mi tchu', 'nie moge zlapac oddechu', 'nie moge zlapac tchu', 'sie dusi', 'dusznosc*', 'dusznosci',
+  'dusze sie', 'dusi mnie', 'dusi sie', 'nie moge oddychac',
+  // uzupełnienia po audycie (13.12.2026): inna osoba, inna forma — do zatwierdzenia przez lekarza
+  'nie oddycha', 'nie oddycham', 'nie oddychaja', 'przestal* oddychac', 'nie jestem w stanie oddychac', 'nie jest w stanie oddychac',
+  'nie moze oddychac', 'nie mozemy oddychac', 'nie moze zlapac oddechu', 'nie moze zlapac tchu', 'nie mam czym oddychac', 'brak tchu', 'brakuje mi tchu', 'nie moge zlapac oddechu', 'nie moge zlapac tchu', 'sie dusi', 'dusznosc*', 'dusznosci',
   // serce
   'boli mnie serce', 'bol serca', 'bol w sercu', 'kluje mnie serce', 'dretwieje lewa reka', 'dretwieje mi lewa reka', 'dretwienie lewej reki',
   // udar („=nie moge mowic” — bez literówek, bo „nie mogę umówić” to nie objaw udaru)
