@@ -15,7 +15,17 @@
       "crisisEndOnTopic": true
     },
     "alarms": {},
-    "services": {},
+    "services": {
+      "psychiatra": {
+        "price": "299 zł"
+      },
+      "psycholog": {
+        "price": "199 zł"
+      },
+      "terapeuta": {
+        "price": "199 zł"
+      }
+    },
     "buttons": {},
     "site": {},
     "pages": {},
